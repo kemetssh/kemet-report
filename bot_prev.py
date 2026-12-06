@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.324"
+BOT_VERSION = "v10.326"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -12512,6 +12512,8 @@ def on_message(msg, st):
         cmd_fixdomain(st, raw)
     elif text.startswith("/autopost"):
         cmd_autopost(st, raw)
+    elif text.startswith("/manus"):
+        cmd_manus(st, text)
     elif text.startswith("/gscauto"):
         cmd_gscauto(st, raw)
     elif text.startswith("/gscundo"):
@@ -19835,6 +19837,78 @@ def make_audited_video(prop, st, pov=False, style=None, backup_voice=False):
          "⚠️ In YouTube's upload form, answer the \"altered or synthetic content\" question honestly: the narration is an AI voice" + (" and most pictures are AI-made." if sum(c.startswith("AI") or "adapted to vertical with AI" in c for c in credits) >= 3 else "."))
 
 
+# ---------------- /manus: research and a ready package for the Manus video skill (the bot does not make videos) ----------------
+MANUS_PROMPT = """You prepare a production package for the YouTube channel "Kemet | Ancient Egypt". Use web search and rely on archaeology, inscriptions, peer-reviewed work and museum or university sources.
+CLAIM OR TOPIC: {claim}
+FORMAT: {fmt}
+Rules: separate what is directly evidenced from what is only inferred; keep sites and periods apart; never invent sources, quotes or numbers; "not found" is never "impossible"; write plain statements, never questions, except the ONE closing question.
+{shape}
+Titles: statement form, under 60 characters, name a king or queen or a number or Giza/pyramid when it is true to the content; no question titles, no either/or, no "Fact Check:" prefix.
+Reply with ONLY this JSON:
+{{"verdict":"SUPPORTED|MOSTLY SUPPORTED|DISPUTED|UNSUPPORTED|CONTRADICTED","score":0-100,"bottom_line":"one sentence",
+"parts":[{{"name":"short part name","text":"exact words to be spoken"}}],
+"cards":[{{"eyebrow":"...","title":"...","detail":"..."}}],
+"images":["image prompt, no lettering, {orient}, illustration or real Commons file to look for"],
+"titles":["..","..",".."],"pinned_comment":"one specific question, max 180 characters","unknowns":["..",".."]}}"""
+MANUS_SHORT = ("SHORT: about 110-150 spoken words in 4 parts (hook in 1-2 seconds, evidence, context and unknowns, verdict and close). 8 cards (claim, what the sources show, "
+               "how it worked, a different period or place, evidence check, verdict, score, your take). 5 image ideas.")
+MANUS_LONG = ("LONG: about 1,150-1,400 spoken words in 6-8 chapters of 40-90 seconds each (hook and problem, 3-4 evidence chapters, what is not known, verdict with ONE closing question). "
+              "One card per chapter plus a closing card. 24-30 image ideas, each a different scene, none held longer than 20 seconds.")
+
+
+def cmd_manus(st, raw=""):
+    parts = raw.split(None, 1)
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if not arg:
+        return send("🎬 /manus prepares everything Manus needs for a video: researched script in parts, card text, image prompts, 3 titles, a pinned comment and sources.\n"
+                    "Short: /manus your claim\nLong (8 to 10 minutes): /manus long your topic\nExample: /manus long how Khufu's pyramid was built")
+    long_ = False
+    if arg.lower().startswith("long "):
+        long_, arg = True, arg[5:].strip()
+    send(f"🔎 Researching and preparing the {'long video' if long_ else 'Short'} package: {arg[:120]}\n(about 2 minutes)")
+    try:
+        text, sources = gemini_text(MANUS_PROMPT.format(claim=arg[:300], fmt="LONG, 16:9 landscape" if long_ else "SHORT, 9:16 portrait",
+                                                        shape=MANUS_LONG if long_ else MANUS_SHORT, orient="16:9 landscape" if long_ else "9:16 portrait"),
+                                    search=True, topic=arg[:120])
+    except Exception as e:
+        return send("I could not prepare that now: " + clean(e)[:200] + "\nTry again in a few minutes.")
+    a = parse_obj(text)
+    ps = [p for p in (a.get("parts") or []) if isinstance(p, dict) and str(p.get("text", "")).strip()]
+    if not ps:
+        return send("I could not build the package. Try rewording the topic, or try again in a minute.")
+    verdict = VERDICT_OLD.get(str(a.get("verdict", "")).upper().strip(), str(a.get("verdict", "")).upper().strip())
+    srcs = dedupe_sources(sources)
+    words = sum(len(str(p["text"]).split()) for p in ps)
+    out = [f"🎬 MANUS PACKAGE ({'LONG 16:9' if long_ else 'SHORT 9:16'})", f"Topic: {arg}", f"Verdict: {verdict}  |  Evidence score: {a.get('score', '?')}/100 (editorial)",
+           str(a.get("bottom_line", "")), f"\nNARRATION ({words} words, one Charon audio file per part):"]
+    for n, p in enumerate(ps, 1):
+        out.append(f"\n[{n}] {p.get('name', '')}\n{soften(str(p['text']).strip(), verdict)}")
+    out.append("\nCARDS (eyebrow / title / detail):")
+    out += [f"{n}. {c.get('eyebrow', '')} / {c.get('title', '')} / {c.get('detail', '')}" for n, c in enumerate(a.get("cards") or [], 1) if isinstance(c, dict)]
+    out.append("\nIMAGE PROMPTS:")
+    out += [f"{n}. {x}" for n, x in enumerate([x for x in (a.get("images") or []) if isinstance(x, str)], 1)]
+    out.append("\nTITLES:")
+    out += [f"{n}. {x}" for n, x in enumerate([x for x in (a.get("titles") or []) if isinstance(x, str)][:3], 1)]
+    out.append("\nPINNED COMMENT:\n" + str(a.get("pinned_comment", ""))[:200])
+    if a.get("unknowns"):
+        out.append("\nNOT CONFIRMED: " + "; ".join(str(x) for x in a["unknowns"][:4]))
+    if srcs:
+        out.append("\nSOURCES (open them before publishing):\n" + "\n".join(f"• {t}: {u}" for t, u in srcs[:10]))
+    body = "\n".join(out)
+    mem().setdefault("manus", []).append({"topic": arg, "long": long_, "ts": time.time()})
+    mem()["manus"] = mem()["manus"][-50:]
+    p = Path("/tmp/manus_package.txt")
+    p.write_text(body, encoding="utf-8")
+    try:
+        with open(p, "rb") as f:
+            S.post(f"{TGAPI}/sendDocument", data={"chat_id": CHAT, "caption": "🎬 Send this file to Manus with: make a " + ("long" if long_ else "Short") + " video with the kemet-audited-video skill from this package"},
+                   files={"document": ("manus_package.txt", f, "text/plain")}, timeout=120)
+    except Exception as e:
+        print("manus doc:", clean(e)[:100])
+    send(body[:3800])
+    send("AI can still be wrong: open the sources first. Nothing was made or uploaded.")
+
+
 def main():
     st = load_state()
     st.setdefault("props", {}); st.setdefault("seen", []); st.setdefault("n", 0)
@@ -19929,6 +20003,7 @@ def main():
             {"command": "autopost", "description": "Auto-post new public videos to Facebook, send captions for the rest"},
             {"command": "bookdesc", "description": "Add the counted book link to the book Shorts' descriptions"},
             {"command": "gscfix", "description": "Better Google titles and descriptions for articles that get views but no clicks"},
+            {"command": "manus", "description": "Research and package a video for Manus (Short or long)"},
             {"command": "gscauto", "description": "Do the Google title fixes by itself every week (on or off)"},
             {"command": "gscundo", "description": "Put back the last automatic Google title changes"},
             {"command": "posts", "description": "Captions for the next book Short (X, Instagram, LinkedIn, Facebook)"},
