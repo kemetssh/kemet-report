@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.329"
+BOT_VERSION = "v10.330"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17910,11 +17910,15 @@ def cmd_footerlink(st):
         r = pack_site(root, d, "🔗 Site updated: footer link to Kemet Stories (destination management, Sharm El Sheikh) on every page. Unzip and upload the CONTENTS to Cloudflare Pages.")
         withl = [p for p in pages if DMC_URL in p.read_text(encoding="utf-8", errors="ignore")]
         nofoot = [p.relative_to(root).as_posix() for p in pages if p not in withl and "</footer>" not in p.read_text(encoding="utf-8", errors="ignore")]
+        counts = {}   # v10.330: counted while the temporary copy of the site still exists
+        for k in ("nav", "hero", "band", "about", "box"):
+            counts[k] = sum(1 for p in pages if ('data-dmc="' + k + '"') in p.read_text(encoding="utf-8", errors="ignore"))
+        npages = len(pages)
     if not r.get("ok"):
         return send("Telegram refused the file: " + str(r.get("description", ""))[:120])
     def _cnt(k):
-        return sum(1 for p in pages if k in p.read_text(encoding="utf-8", errors="ignore"))
-    send(f"✅ Footer link on {len(withl)} of {len(pages)} pages ({had} already had it). Header menu link: {_cnt('data-dmc=\"nav\"')} pages. "
+        return counts.get(k.split('"')[1], 0)
+    send(f"✅ Footer link on {len(withl)} of {npages} pages ({had} already had it). Header menu link: {_cnt('data-dmc=\"nav\"')} pages. "
          f"Home: button {'yes' if _cnt('data-dmc=\"hero\"') else 'NO'}, band {'yes' if _cnt('data-dmc=\"band\"') else 'NO'}. About page line: {'yes' if _cnt('data-dmc=\"about\"') else 'NO'}. "
          f"Travel box on {_cnt('data-dmc=\"box\"')} articles."
          + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
