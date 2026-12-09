@@ -17719,17 +17719,32 @@ def trim_descriptions(root, limit=160):
 
 
 DMC_URL = "https://app.kemetstories.com/"
-DMC_LINK = '<a href="https://app.kemetstories.com/">Kemet Stories - our destination management company in Sharm El Sheikh</a>'
+DMC_LINK = '<a href="https://app.kemetstories.com/" style="grid-column:1/-1;flex-basis:100%;text-align:center">Kemet Stories - our destination management company in Sharm El Sheikh</a>'
+
+
+DMC_FOOTER = ('<footer class="site-footer section-shell">\n<div class="footer-top"><a aria-label="Kemet home" class="brand" href="/"><span aria-hidden="true" class="brand-icon">'
+              '<img alt="Kemet Stories from the Black Land" src="/brand-mark.svg"/></span><span class="brand-lockup"><strong>KEMET</strong><small>STORIES FROM THE BLACK LAND</small></span></a>'
+              '<p>Made for the curious.<br/>Inspired by the Black Land.</p><div class="footer-links" style="flex-wrap:wrap"><a href="/about/">The approach</a>'
+              '<a href="https://www.youtube.com/@Kemet-ssh" rel="noopener" target="_blank">YouTube <span aria-hidden="true">\u2197</span></a>'
+              '<a href="https://www.instagram.com/kemetssh/" rel="noopener" target="_blank">Instagram <span aria-hidden="true">\u2197</span></a>'
+              '<a href="mailto:kemet@kemetstories.com">Contact</a>' + DMC_LINK + '</div></div>\n'
+              '<div class="footer-bottom"><span>\u00a9 2026 Kemet. Short quotes welcome with a link back; please do not republish whole articles.</span><span>History \u00b7 Myth \u00b7 Culture</span>'
+              '<a href="#top">Back to top \u2191</a></div>\n</footer>')
 
 
 def add_dmc_footer(t):
     """v10.328: the destination-management link in the footer of every page (a normal followed link). Safe to run again."""
-    if DMC_URL in t or "</footer>" not in t:
+    if DMC_URL in t:
         return t
+    if "</footer>" not in t:
+        # pages without any footer (the articles): the site's standard footer, link included. Redirect stubs and pages without <main> are left alone.
+        if "<main" not in t or "</main>" not in t or 'http-equiv="refresh"' in t.lower():
+            return t
+        return t.replace("</main>", "</main>\n" + DMC_FOOTER, 1)
     if "</div></footer>" in t:
         return t.replace("</div></footer>", DMC_LINK + "</div></footer>", 1)
     if 'class="footer-links"' in t:
-        return re.sub(r'(<div class="footer-links">.*?)(</div>)', lambda m: m.group(1) + DMC_LINK + m.group(2), t, count=1, flags=re.S)
+        return re.sub(r'<div class="footer-links">(.*?)(</div>)', lambda m: '<div class="footer-links" style="flex-wrap:wrap">' + m.group(1) + DMC_LINK + m.group(2), t, count=1, flags=re.S)
     return t.replace("</footer>", '<div class="footer-bottom">' + DMC_LINK + "</div></footer>", 1)
 
 
