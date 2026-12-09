@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.327"
+BOT_VERSION = "v10.328"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -12600,6 +12600,8 @@ def on_message(msg, st):
         cmd_synctitles(st)
     elif text.startswith("/seriespages"):
         cmd_hubs(st)
+    elif text.startswith("/footerlink"):
+        cmd_footerlink(st)
     elif text.startswith("/articles"):
         cmd_articles(st)
     elif text.startswith("/visuals"):
@@ -17716,6 +17718,21 @@ def trim_descriptions(root, limit=160):
     return n
 
 
+DMC_URL = "https://app.kemetstories.com/"
+DMC_LINK = '<a href="https://app.kemetstories.com/">Kemet Stories - our destination management company in Sharm El Sheikh</a>'
+
+
+def add_dmc_footer(t):
+    """v10.328: the destination-management link in the footer of every page (a normal followed link). Safe to run again."""
+    if DMC_URL in t or "</footer>" not in t:
+        return t
+    if "</div></footer>" in t:
+        return t.replace("</div></footer>", DMC_LINK + "</div></footer>", 1)
+    if 'class="footer-links"' in t:
+        return re.sub(r'(<div class="footer-links">.*?)(</div>)', lambda m: m.group(1) + DMC_LINK + m.group(2), t, count=1, flags=re.S)
+    return t.replace("</footer>", '<div class="footer-bottom">' + DMC_LINK + "</div></footer>", 1)
+
+
 def pack_site(root, d, caption):
     try:
         trim_titles(root)         # titles that search engines would cut (v10.239)
@@ -17801,6 +17818,8 @@ def pack_site(root, d, caption):
                 if fp.suffix.lower() == ".html" and "mailto:kemet@kemetstories.com" not in t1 and 'class="footer-links"' in t1:
                     # v10.281: a Contact link in the footer of every page
                     t1 = re.sub(r'(<div class="footer-links">.*?)(</div>)', lambda m: m.group(1) + '<a href="mailto:kemet@kemetstories.com">Contact</a>' + m.group(2), t1, count=1, flags=re.S)
+                if fp.suffix.lower() == ".html":
+                    t1 = add_dmc_footer(t1)
                 if t1 != t0:
                     fp.write_text(t1, encoding="utf-8")
     except Exception as e:
@@ -17818,6 +17837,28 @@ def pack_site(root, d, caption):
         if nid:
             mem()["site_zip"] = {"file_id": nid, "name": zp.name, "ts": time.time(), "n": len(list(root.rglob("*")))}
     return r
+
+
+def cmd_footerlink(st):
+    """v10.328: put the Kemet Stories destination-management link in the footer of every page, then offer to publish."""
+    sz = mem().get("site_zip")
+    if not sz:
+        return send("First send me your current site as a .zip file, then send /footerlink again.")
+    send("🔗 Adding the link to the footer of every page...")
+    with tempfile.TemporaryDirectory() as d:
+        root = site_zip_from(sz["file_id"], d)
+        pages = [p for p in root.rglob("*.html")]
+        had = sum(1 for p in pages if DMC_URL in p.read_text(encoding="utf-8", errors="ignore"))
+        r = pack_site(root, d, "🔗 Site updated: footer link to Kemet Stories (destination management, Sharm El Sheikh) on every page. Unzip and upload the CONTENTS to Cloudflare Pages.")
+        withl = [p for p in pages if DMC_URL in p.read_text(encoding="utf-8", errors="ignore")]
+        nofoot = [p.relative_to(root).as_posix() for p in pages if p not in withl and "</footer>" not in p.read_text(encoding="utf-8", errors="ignore")]
+    if not r.get("ok"):
+        return send("Telegram refused the file: " + str(r.get("description", ""))[:120])
+    send(f"✅ The link is now on {len(withl)} of {len(pages)} pages ({had} already had it)."
+         + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
+         + "\nIt is a normal link (no nofollow), text: Kemet Stories - our destination management company in Sharm El Sheikh, going to " + DMC_URL
+         + "\nTap Publish below to make it live; I will tell you when it is.")
+    offer_publish(st)
 
 
 def cmd_hubs(st):
@@ -20010,6 +20051,7 @@ def main():
             {"command": "bookdesc", "description": "Add the counted book link to the book Shorts' descriptions"},
             {"command": "gscfix", "description": "Better Google titles and descriptions for articles that get views but no clicks"},
             {"command": "manus", "description": "Research and package a video for Manus (Short or long)"},
+            {"command": "footerlink", "description": "Add the Kemet Stories (destination management) link to every page footer"},
             {"command": "gscauto", "description": "Do the Google title fixes by itself every week (on or off)"},
             {"command": "gscundo", "description": "Put back the last automatic Google title changes"},
             {"command": "posts", "description": "Captions for the next book Short (X, Instagram, LinkedIn, Facebook)"},
