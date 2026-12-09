@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.328"
+BOT_VERSION = "v10.329"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17748,6 +17748,49 @@ def add_dmc_footer(t):
     return t.replace("</footer>", '<div class="footer-bottom">' + DMC_LINK + "</div></footer>", 1)
 
 
+DMC_TRAVEL_RE = re.compile(r"giza|pyramid|sphinx|sinai|red.?sea|sharm|luxor|karnak|aswan|abu.?simbel|philae|saqqara|dahshur|valley.of.the.kings|dendera|abydos|edfu|kom.?ombo|museum|alexandria|siwa|memphis|thebes|amarna|hatshepsut|deir|nile|temple|tomb|mummy|mummies", re.I)
+DMC_BOX = ('<aside class="dmc-box" data-dmc="box" style="margin:34px 0;padding:22px;border:1px solid var(--line-gold);background:var(--ink-panel);display:flex;gap:20px;flex-wrap:wrap;align-items:center">'
+           '<div style="flex:1 1 260px"><p class="pdf-kicker" style="margin:0 0 6px">Visiting Egypt?</p><p style="margin:0">Kemet Stories is also a destination management company in Sharm El Sheikh. '
+           'If you would like to see places like this in person, plan the trip with us.</p></div>'
+           '<a class="button button-primary" href="https://app.kemetstories.com/">Travel with us <span aria-hidden="true">\u2192</span></a></aside>')
+DMC_BAND = ('<section class="section-shell" data-dmc="band" aria-label="Travel with us"><div style="padding:34px 28px;border:1px solid var(--line-gold);background:var(--ink-panel);display:flex;gap:24px;flex-wrap:wrap;align-items:center">'
+            '<div style="flex:1 1 300px"><p class="pdf-kicker" style="margin:0 0 8px">Visiting Egypt?</p><h2 style="margin:0 0 8px">See it in person.</h2>'
+            '<p style="margin:0">Kemet Stories is also a destination management company in Sharm El Sheikh, for travellers who want to stand where these stories happened.</p></div>'
+            '<a class="button button-primary" href="https://app.kemetstories.com/">Travel with us <span aria-hidden="true">\u2192</span></a></div></section>\n')
+
+
+def add_dmc_extras(t):
+    """v10.329: the travel link in the header menu of every page, a button in the home hero, a band on the home page, a line on the About page
+    and a short box on articles about places or sites a visitor could see. Every step skips a page that already has it, so it is safe to run again."""
+    t = add_dmc_footer(t)
+    # 1. header menu (all pages with the main navigation)
+    if 'data-dmc="nav"' not in t and 'class="main-nav"' in t and '<a class="nav-cta"' in t:
+        t = t.replace('<a class="nav-cta"', '<a data-dmc="nav" href="' + DMC_URL + '">Travel with us</a><a class="nav-cta"', 1)
+    # 2. hero button and 3. band (home page only)
+    if 'class="hero-actions' in t and 'data-dmc="hero"' not in t:
+        t = re.sub(r'(<div class="hero-actions[^"]*">.*?)(</div>)', lambda m: m.group(1) + '<a class="button button-primary" data-dmc="hero" href="' + DMC_URL
+                   + '">Travel with us <span aria-hidden="true">\u2192</span></a>' + m.group(2), t, count=1, flags=re.S)
+    if 'class="follow section-shell"' in t and 'data-dmc="band"' not in t:
+        t = t.replace('<section aria-labelledby="follow-title" class="follow section-shell">', DMC_BAND + '<section aria-labelledby="follow-title" class="follow section-shell">', 1)
+    # 4. About page
+    if "Who makes Kemet." in t and 'data-dmc="about"' not in t:
+        i = t.index("Who makes Kemet.")
+        j = t.find("</p>", i)
+        if j > 0:
+            t = t[:j + 4] + '<p data-dmc="about">Kemet Stories is also a destination management company in Sharm El Sheikh. If you want to see these places in person, <a href="' + DMC_URL + '">travel with us</a>.</p>' + t[j + 4:]
+    # 5. articles about places a visitor could see
+    if 'class="article-hero"' in t and 'data-dmc="box"' not in t:
+        m = re.search(r"<h1>(.*?)</h1>", t, re.S)
+        head = re.sub(r"<[^>]+>", " ", m.group(1)) if m else ""
+        sl = re.search(r'data-slug="([^"]+)"', t)
+        if DMC_TRAVEL_RE.search(head + " " + (sl.group(1) if sl else "")):
+            for mark in ('<div class="article-related">', '<div class="share-bar"', "<!--kemet-pdf-->", "<!--kemet-ask-->"):
+                if mark in t:
+                    t = t.replace(mark, DMC_BOX + "\n" + mark, 1)
+                    break
+    return t
+
+
 def pack_site(root, d, caption):
     try:
         trim_titles(root)         # titles that search engines would cut (v10.239)
@@ -17834,7 +17877,7 @@ def pack_site(root, d, caption):
                     # v10.281: a Contact link in the footer of every page
                     t1 = re.sub(r'(<div class="footer-links">.*?)(</div>)', lambda m: m.group(1) + '<a href="mailto:kemet@kemetstories.com">Contact</a>' + m.group(2), t1, count=1, flags=re.S)
                 if fp.suffix.lower() == ".html":
-                    t1 = add_dmc_footer(t1)
+                    t1 = add_dmc_extras(t1)
                 if t1 != t0:
                     fp.write_text(t1, encoding="utf-8")
     except Exception as e:
@@ -17869,7 +17912,11 @@ def cmd_footerlink(st):
         nofoot = [p.relative_to(root).as_posix() for p in pages if p not in withl and "</footer>" not in p.read_text(encoding="utf-8", errors="ignore")]
     if not r.get("ok"):
         return send("Telegram refused the file: " + str(r.get("description", ""))[:120])
-    send(f"✅ The link is now on {len(withl)} of {len(pages)} pages ({had} already had it)."
+    def _cnt(k):
+        return sum(1 for p in pages if k in p.read_text(encoding="utf-8", errors="ignore"))
+    send(f"✅ Footer link on {len(withl)} of {len(pages)} pages ({had} already had it). Header menu link: {_cnt('data-dmc=\"nav\"')} pages. "
+         f"Home: button {'yes' if _cnt('data-dmc=\"hero\"') else 'NO'}, band {'yes' if _cnt('data-dmc=\"band\"') else 'NO'}. About page line: {'yes' if _cnt('data-dmc=\"about\"') else 'NO'}. "
+         f"Travel box on {_cnt('data-dmc=\"box\"')} articles."
          + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
          + "\nIt is a normal link (no nofollow), text: Kemet Stories - our destination management company in Sharm El Sheikh, going to " + DMC_URL
          + "\nTap Publish below to make it live; I will tell you when it is.")
