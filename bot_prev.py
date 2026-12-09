@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.326"
+BOT_VERSION = "v10.327"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -626,12 +626,13 @@ def cmd_made(st, raw=""):
 
 
 # Rules the bot wrote for itself that the age-corrected numbers did not support (v10.174): never feed them back into prompts.
-_BAD_LESSON = re.compile(r"(indifferent to the volume|1\.5x higher|x or y|binary|45\+? ?char|exceed 45|first 20%|opening 20%|before 4 ?pm|no-repeat|never repeat)", re.I)
+_BAD_LESSON = re.compile(r"(indifferent to the volume|1\.5x higher|x or y|binary|45\+? ?char|exceed 45|first 20%|opening 20%|before 4 ?pm|no-repeat|never repeat|8\+ ?minute|longer runtimes?|prioritize .{0,25}runtimes?)", re.I)
 
 _OVERCLAIM = re.compile(r"(abandon|stop (making|using|posting)|never (make|use|post)|outperform\w* all|by over \d+%|only (works|format))", re.I)
 
 CHANNEL_PRIORS = ("Measured on this channel after correcting for video age (small sample, so hints): "
                   "topics about named kings and queens (Tutankhamun, Ramesses, Nefertiti), animals, and the slave-or-labour myths about the pyramids did best; "
+                  "Shorts (60 seconds or less) got about 4x the views of longer videos, so do not recommend longer runtimes; "
                   "Shorts of 30 seconds or less held viewers longest and loops (video ends where it starts) are the real breakouts; "
                   "'X or Y' titles, 'Fact Check:' titles and science-worded titles did NOT do better, so vary title shapes.")
 
@@ -2004,6 +2005,9 @@ def pick_next(about, pool, exclude=""):
     return best
 
 
+WATCH_NEXT_AUTO = False   # v10.327: videos with a Watch-next line got about 0.2x the views of the others (162 vs 20): new uploads go without it while this is tested
+
+
 def watch_line(n):
     return f"▶ Watch next: {n['title'][:90]} → https://youtu.be/{n['id']}"
 
@@ -2597,8 +2601,10 @@ def rc_card(st, v, pool, placed):
     if has_watch_next(desc):
         lines.append("✅ Watch-next link")
     else:
-        n = pick_next(title + " " + desc[:300], pool, exclude=vid) if pool else None
-        if n:
+        n = pick_next(title + " " + desc[:300], pool, exclude=vid) if (pool and WATCH_NEXT_AUTO) else None
+        if not WATCH_NEXT_AUTO:
+            lines.append("⚪ Watch-next link: off for now (videos with it got fewer views; I am testing without it)")
+        elif n:
             prop["wn_line"] = watch_line(n)
             lines.append(f"⚠️ No Watch-next link (would point to: {n['title'][:70]})")
             btns_.append([btn("▶ Add the Watch-next link", pid, "rw")])
@@ -2857,7 +2863,7 @@ def do_upload(job):
         desc = add_chapters(job["review"]["descriptions"][job["desc"]], job["review"].get("chapters")) + links_block(job)
         try:
             pool, _v = watch_pool(tok)
-            nxt = pick_next(job["title"] + " " + job["review"].get("summary", ""), pool)
+            nxt = pick_next(job["title"] + " " + job["review"].get("summary", ""), pool) if WATCH_NEXT_AUTO else None
             if nxt:
                 desc = watch_line(nxt) + "\n\n" + desc
                 job["next_title"] = nxt["title"]
