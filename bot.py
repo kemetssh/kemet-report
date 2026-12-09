@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.331"
+BOT_VERSION = "v10.332"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17797,6 +17797,16 @@ def add_dmc_extras(t):
 
 
 def pack_site(root, d, caption):
+    try:
+        # v10.332: the opened phone menu was 98% solid, so the bright headline showed faintly through it; make it fully solid
+        cssf = root / "styles.css"
+        if cssf.exists():
+            ct = cssf.read_text(encoding="utf-8")
+            old = "padding: 15px 20px 22px; background: rgba(17,18,15,.98);"
+            if old in ct:
+                cssf.write_text(ct.replace(old, "padding: 15px 20px 22px; background: rgb(17,18,15);", 1), encoding="utf-8")
+    except Exception as e:
+        print("menu css:", clean(e)[:120])
     try:
         trim_titles(root)         # titles that search engines would cut (v10.239)
     except Exception as e:
