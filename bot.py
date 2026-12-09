@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.330"
+BOT_VERSION = "v10.331"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17735,6 +17735,11 @@ DMC_FOOTER = ('<footer class="site-footer section-shell">\n<div class="footer-to
 def add_dmc_footer(t):
     """v10.328: the destination-management link in the footer of every page (a normal followed link). Safe to run again."""
     if DMC_URL in t:
+        # v10.331: pages made by the first version carry the footer link without its own row; upgrade them in place (a page already upgraded is left alone)
+        old = '<a href="https://app.kemetstories.com/">Kemet Stories - our destination management company in Sharm El Sheikh</a>'
+        if old in t:
+            t = t.replace(old, DMC_LINK)
+            t = t.replace('<div class="footer-links">', '<div class="footer-links" style="flex-wrap:wrap">')
         return t
     if "</footer>" not in t:
         # pages without any footer (the articles): the site's standard footer, link included. Redirect stubs and pages without <main> are left alone.
