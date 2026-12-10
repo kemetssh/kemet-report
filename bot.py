@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.332"
+BOT_VERSION = "v10.333"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17764,10 +17764,25 @@ DMC_BAND = ('<section class="section-shell" data-dmc="band" aria-label="Travel w
             '<a class="button button-primary" href="https://app.kemetstories.com/">Travel with us <span aria-hidden="true">\u2192</span></a></div></section>\n')
 
 
+EV_URL = "https://www.evintra.com/profile/kemet-stories-22358"
+EV_LINK = '<a href="https://www.evintra.com/profile/kemet-stories-22358" target="_blank" rel="noopener">Find us on EVINTRA</a>'
+
+
+def add_evintra(t):
+    """v10.333: 'Find us on EVINTRA' right after the Contact link in the footer of every page (plain text link so their checker can see it)."""
+    if EV_URL in t:
+        return t
+    mark = '<a href="mailto:kemet@kemetstories.com">Contact</a>'
+    if mark in t and "</footer>" in t and t.index(mark) < t.index("</footer>"):
+        return t.replace(mark, mark + EV_LINK, 1)
+    return t
+
+
 def add_dmc_extras(t):
     """v10.329: the travel link in the header menu of every page, a button in the home hero, a band on the home page, a line on the About page
     and a short box on articles about places or sites a visitor could see. Every step skips a page that already has it, so it is safe to run again."""
     t = add_dmc_footer(t)
+    t = add_evintra(t)
     # 1. header menu (all pages with the main navigation)
     if 'data-dmc="nav"' not in t and 'class="main-nav"' in t and '<a class="nav-cta"' in t:
         t = t.replace('<a class="nav-cta"', '<a data-dmc="nav" href="' + DMC_URL + '">Travel with us</a><a class="nav-cta"', 1)
@@ -17926,6 +17941,7 @@ def cmd_footerlink(st):
         withl = [p for p in pages if DMC_URL in p.read_text(encoding="utf-8", errors="ignore")]
         nofoot = [p.relative_to(root).as_posix() for p in pages if p not in withl and "</footer>" not in p.read_text(encoding="utf-8", errors="ignore")]
         counts = {}   # v10.330: counted while the temporary copy of the site still exists
+        counts["ev"] = sum(1 for p in pages if EV_URL in p.read_text(encoding="utf-8", errors="ignore"))
         for k in ("nav", "hero", "band", "about", "box"):
             counts[k] = sum(1 for p in pages if ('data-dmc="' + k + '"') in p.read_text(encoding="utf-8", errors="ignore"))
         npages = len(pages)
@@ -17935,7 +17951,7 @@ def cmd_footerlink(st):
         return counts.get(k.split('"')[1], 0)
     send(f"✅ Footer link on {len(withl)} of {npages} pages ({had} already had it). Header menu link: {_cnt('data-dmc=\"nav\"')} pages. "
          f"Home: button {'yes' if _cnt('data-dmc=\"hero\"') else 'NO'}, band {'yes' if _cnt('data-dmc=\"band\"') else 'NO'}. About page line: {'yes' if _cnt('data-dmc=\"about\"') else 'NO'}. "
-         f"Travel box on {_cnt('data-dmc=\"box\"')} articles."
+         f"Travel box on {_cnt('data-dmc=\"box\"')} articles. EVINTRA link on {counts.get('ev', 0)} pages."
          + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
          + "\nIt is a normal link (no nofollow), text: Kemet Stories - our destination management company in Sharm El Sheikh, going to " + DMC_URL
          + "\nTap Publish below to make it live; I will tell you when it is.")
