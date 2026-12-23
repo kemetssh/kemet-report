@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.333"
+BOT_VERSION = "v10.335"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -18270,7 +18270,7 @@ def cmd_articlecheck(st):
          [[btn(f"🔧 {r['title'][:30]} ({r['words']})", pid, "ax", str(i))] for i, r in enumerate(short[:8])])
 
 
-def deepen_article(item, st):
+def deepen_article(item, st, min_growth=1.15):
     sz = mem().get("site_zip")
     if not sz:
         return send("I do not have your site zip yet. Send it as a file first.")
@@ -18302,14 +18302,15 @@ def deepen_article(item, st):
                 print("expand:", clean(e)[:100])
                 break
             c2 = parse_article(t2)
-            if c2["title"] and len(c2["sections"]) >= 5 and article_words(c2) > article_words(art) * 1.15:
+            if c2["title"] and len(c2["sections"]) >= 5 and article_words(c2) > article_words(art) * min_growth:
                 c2["title"] = art["title"]                      # the title and address of a published article stay as they are
                 art = c2
             else:
                 break
         after = article_words(art)
-        if after <= before * 1.15:
-            return send(f"I could not make it meaningfully longer from the sources I found ({before} → {after} words), so I left it as it is. Try again later when search is not busy.")
+        if after <= before * min_growth:
+            send(f"I could not make it meaningfully longer from the sources I found ({before} → {after} words), so I left it as it is. Try again later when search is not busy.")
+            return "nogrowth"
         s3, solid, softened, notes, ran = art_fact_check(art, art["title"])
         sources += [list(x) for x in s3]
         srcs = rank_sources(dedupe_sources([tuple(x) for x in sources], 16))[:8]
@@ -19794,13 +19795,23 @@ def write_article(c, st):
             msg += "\n" + "\n".join("• " + x[:160] for x in notes[:4])
     if unverified or not ran:
         msg += "\n\n⚠️ Search was busy, so part of the fact-check did not run. Read the sources before you upload."
+    near_miss = ART_MIN_WORDS * 0.95 <= words < ART_MIN_WORDS
     if words < ART_MIN_WORDS:
-        msg += f"\n\n⚠️ Below the {ART_MIN_WORDS}-word publication floor ({words} words): Publish is withheld until the article is deepened."
+        msg += (f"\n\n⚠️ {ART_MIN_WORDS - words} words under the {ART_MIN_WORDS}-word publication floor ({words} words). I am deepening it once now by myself; the Publish button comes after that." if near_miss
+                else f"\n\n⚠️ Below the {ART_MIN_WORDS}-word publication floor ({words} words): Publish is withheld until the article is deepened. Send /articlecheck and tap it.")
     msg += "\n\nSources used (shown on the page):\n" + "\n".join(f"• {t[:70]}: {u}" for t, u in srcs[:8])
     msg += "\n\nAI can be wrong: open the sources for anything surprising. After the site is live, send /articlelinks to add the article link to the video's description (with your tap). Then /articles again for the next one."
     send(msg[:3900])
     if words >= ART_MIN_WORDS:
         offer_publish(st)
+    elif near_miss:
+        # v10.334: a small miss no longer stops the work: one automatic deepening pass, then the Publish button as usual
+        try:
+            if deepen_article({"title": art["title"], "slug": slug}, st, min_growth=1.02) == "nogrowth":
+                send(f"It stays at {words} words, a small miss, so the Publish button is offered anyway.")
+                offer_publish(st)
+        except Exception as e:
+            send("I could not deepen it automatically (" + clean(e)[:120] + "). Send /articlecheck and tap it.")
 
 
 VISUAL_STYLES = {"real": "📷 Real photos only", "mix": "🎨 Mix of real photos and AI", "ai": "🤖 AI images only"}
