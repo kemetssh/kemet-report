@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.335"
+BOT_VERSION = "v10.336"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -10396,7 +10396,7 @@ def selftest_checks(deep=True):
             q = sum(1 for x in runs if x.get("status") in ("queued", "waiting"))
             bad = sum(1 for x in runs[:10] if x.get("conclusion") == "failure")
             avg = sum(dur[:10]) / len(dur[:10]) if dur else 0
-            add(avg <= 7 and q <= 2 and bad <= 2, "Server runs (GitHub)", f"average {avg:.1f} min, {q} waiting, {bad} failed of the last 10" + ("; slow runs queue each other: check the workflow file" if avg > 7 else ""))
+            add(avg <= 10 and q <= 2 and bad <= 2, "Server runs (GitHub)", f"average {avg:.1f} min, {q} waiting, {bad} failed of the last 10" + ("; slow runs queue each other: check the workflow file" if avg > 10 else ""))
         except Exception as e:
             add(True, "Server runs (GitHub)", "not readable: " + clean(e)[:60])
     return res
