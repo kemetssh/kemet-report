@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.336"
+BOT_VERSION = "v10.337"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -12602,6 +12602,8 @@ def on_message(msg, st):
         cmd_hubs(st)
     elif text.startswith("/footerlink"):
         cmd_footerlink(st)
+    elif text.startswith("/agencypage"):
+        cmd_agencypage(st)
     elif text.startswith("/articles"):
         cmd_articles(st)
     elif text.startswith("/visuals"):
@@ -13836,7 +13838,7 @@ def refresh_home_reads(root, extra):
         hp.write_text(s2, encoding="utf-8")
 
 
-CORE_SITEMAP_PAGES = ["/privacy/", "/guide/", "/myth-vs-evidence/"]
+CORE_SITEMAP_PAGES = ["/privacy/", "/guide/", "/myth-vs-evidence/", "/for-travel-agencies/"]
 
 
 def add_core_sitemap_urls(root, urls):
@@ -17783,6 +17785,7 @@ def add_dmc_extras(t):
     and a short box on articles about places or sites a visitor could see. Every step skips a page that already has it, so it is safe to run again."""
     t = add_dmc_footer(t)
     t = add_evintra(t)
+    t = add_agency_links(t)
     # 1. header menu (all pages with the main navigation)
     if 'data-dmc="nav"' not in t and 'class="main-nav"' in t and '<a class="nav-cta"' in t:
         t = t.replace('<a class="nav-cta"', '<a data-dmc="nav" href="' + DMC_URL + '">Travel with us</a><a class="nav-cta"', 1)
@@ -17808,6 +17811,131 @@ def add_dmc_extras(t):
                 if mark in t:
                     t = t.replace(mark, DMC_BOX + "\n" + mark, 1)
                     break
+    return t
+
+
+AGENCY_PAGE = r'''<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="#11120f" name="theme-color"/>
+<title>For travel agencies — Egypt DMC in Sharm El Sheikh | Kemet</title>
+<meta content="Kemet Stories is a destination management company in Sharm El Sheikh, Egypt: hotels, airport transfers and excursions for travel agencies worldwide, with contracted rates, same-working-day confirmation and vouchers only after every service is confirmed in writing." name="description"/>
+<meta content="Egypt DMC, Sharm El Sheikh, travel agencies, contracted rates, hotel contracting, airport transfers, excursions, Kemet Stories" name="keywords"/><meta content="Kemet" name="author"/>
+<meta content="website" property="og:type"/><meta content="For travel agencies — Kemet Stories, Egypt" property="og:title"/><meta content="Kemet Stories is a destination management company in Sharm El Sheikh, Egypt: hotels, airport transfers and excursions for travel agencies worldwide." property="og:description"/><meta content="https://kemetstories.com/for-travel-agencies/" property="og:url"/><meta content="Kemet — Stories from the Black Land" property="og:site_name"/><meta content="https://kemetstories.com/social/og-home.png" property="og:image"/><meta content="Kemet Stories from the Black Land social preview" property="og:image:alt"/><meta content="1200" property="og:image:width"/><meta content="630" property="og:image:height"/><meta content="en_US" property="og:locale"/>
+<meta content="summary_large_image" name="twitter:card"/><meta content="For travel agencies — Kemet Stories, Egypt" name="twitter:title"/><meta content="Kemet Stories is a destination management company in Sharm El Sheikh, Egypt: hotels, airport transfers and excursions for travel agencies worldwide." name="twitter:description"/><meta content="https://kemetstories.com/social/og-home.png" name="twitter:image"/>
+<link href="https://kemetstories.com/for-travel-agencies/" rel="canonical"/><link href="/brand-mark.svg" rel="icon" type="image/svg+xml"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&amp;display=swap" rel="stylesheet"/><link href="/styles.css" rel="stylesheet"/>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://kemetstories.com/for-travel-agencies/#webpage",
+      "url": "https://kemetstories.com/for-travel-agencies/",
+      "name": "For travel agencies",
+      "description": "Kemet Stories is a destination management company in Sharm El Sheikh, Egypt, arranging hotels, airport transfers and excursions for travel agencies worldwide.",
+      "isPartOf": {
+        "@id": "https://kemetstories.com/#website"
+      },
+      "inLanguage": "en"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://kemetstories.com/for-travel-agencies/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Kemet",
+          "item": "https://kemetstories.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "For travel agencies",
+          "item": "https://kemetstories.com/for-travel-agencies/"
+        }
+      ]
+    }
+  ]
+}</script>
+</head>
+<body class="article-page">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header"><a aria-label="Kemet home" class="brand" href="/"><span class="brand-icon"><img alt="Kemet logo" src="/brand-mark.svg"/></span><span class="brand-lockup"><strong>KEMET</strong><small>STORIES FROM THE BLACK LAND</small></span></a><button aria-controls="main-nav" aria-expanded="false" aria-label="Open navigation" class="menu-toggle" id="menu-toggle"><span></span><span></span></button><nav aria-label="Main navigation" class="main-nav" id="main-nav"><a href="/#origin">The origin</a><a href="/articles/">The archive</a><a href="/playlists/">The series</a><a href="/#films">The films</a><a href="/about/">The approach</a><a data-dmc="nav" href="https://app.kemetstories.com/">Travel with us</a><a data-dmc="agency" href="/for-travel-agencies/">For travel agencies</a><a class="nav-cta" href="https://www.youtube.com/watch?v=UI6nMq8_uaU" rel="noopener" target="_blank">Watch the film ↗</a></nav></header>
+<main id="main-content">
+<header class="article-hero"><div class="section-shell"><div class="article-meta"><span>Kemet / For travel agencies</span><span>DMC · Sharm El Sheikh</span></div><h1>Kemet for<br/><em>travel agencies.</em></h1><p class="article-deck">Kemet Stories is a destination management company in Sharm El Sheikh. Hotels, airport transfers and excursions, handled by one local team for travel agencies, with the supplier’s own confirmation behind every voucher.</p><p style="display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 0" data-agency="cta"><a class="button button-primary" href="mailto:kemet@kemetstories.com?subject=Rate%20request%20-%20Sharm%20El%20Sheikh">Request rates <span aria-hidden="true">→</span></a><a class="button button-quiet" href="https://wa.me/201095413200" rel="noopener" target="_blank">WhatsApp <span aria-hidden="true">↗</span></a></p></div></header>
+<div class="section-shell article-layout"><article class="article-body">
+<h2>A DMC in Sharm El Sheikh.</h2>
+<p>Kemet Stories arranges hotels, airport transfers and excursions in Sharm El Sheikh, Egypt, for travel agencies that sell the destination to their clients. We are starting with Sharm El Sheikh, and we work with hotels and local suppliers we know ourselves rather than through a chain of resellers. You sell the trip. We deliver the destination.</p>
+<h2>Who we work with.</h2>
+<p>Travel agencies worldwide, from one agent working alone to a team where several people handle their own files. If your clients are asking about the Red Sea and you would rather have one local team in Egypt than a list of separate suppliers, that is the relationship we are set up for. We work through travel agencies, not around them: a booking reaches us from an agency, and the agency keeps the client.</p>
+<h2>What your agency gets.</h2>
+<ul>
+<li><strong>Contracted rates.</strong> Net rates for hotels, transfers and excursions, quoted for the dates you ask about. Your client never sees them.</li>
+<li><strong>Confirmation the same working day.</strong> A request that reaches us before 4pm Cairo time on a working day is confirmed that day. Anything later is answered on the next working day. Our working week runs Sunday to Thursday.</li>
+<li><strong>A quote within two working days.</strong> The full rates for your market, by room type and by season, not a single headline figure.</li>
+<li><strong>Vouchers only after every service is confirmed in writing.</strong> A proposal or a hold is not a booking. A service counts as confirmed only once the supplier’s own confirmation reference is recorded, and the voucher is issued after that, never before.</li>
+<li><strong>Proposals you can send as they are.</strong> Every version is saved, and your client sees only the one you approved.</li>
+<li><strong>A private room for your client.</strong> They see the trip itself: no net rates, no internal notes.</li>
+<li><strong>Your own agency account.</strong> Give your team roles, so each agent sees only their own trips.</li>
+</ul>
+<h2>The markets we price for.</h2>
+<p>Rates are quoted in the currency that fits the market you sell in. Our hotel contracts are in euro for the European markets, and in US dollars for Russia and the CIS and for the Arab and Gulf markets. Which currency applies is set hotel by hotel, so tell us the market you sell in and we quote in that currency. For Egypt, and for markets outside these, ask us and we will quote. Our agency site and proposals are in eight languages; we correspond in English.</p>
+<h2>Three steps from request to voucher.</h2>
+<ul>
+<li><strong>Send the request.</strong> The dates, the number of nights, how many travellers with the children’s ages, the room type and the market you sell in. That is enough for a first proposal.</li>
+<li><strong>Approve the proposal.</strong> We build it with local hotels and suppliers, and you approve the version your client should see.</li>
+<li><strong>We confirm, then issue the voucher.</strong> Each service is confirmed with the supplier, the reference is recorded, and the voucher follows.</li>
+</ul>
+<div class="article-callout"><p><strong>A proposal is not a booking.</strong> Until a hotel or supplier has confirmed in writing and we have their reference on file, nothing is held and no voucher is issued.</p></div>
+<h2>Where to start.</h2>
+<p>Our winter 2026/27 from-prices for the hotels we hold in Sharm El Sheikh are published on our agency site: per person per night, all inclusive, in a double room, for the dates shown beside each hotel. Ask for your own dates and we send the full rates for your market.</p>
+<p><a class="button button-primary" href="https://app.kemetstories.com/offers" rel="noopener">See the winter 2026/27 offers <span aria-hidden="true">→</span></a></p>
+<p>Requests go to <a href="mailto:kemet@kemetstories.com">kemet@kemetstories.com</a> or to <a href="https://wa.me/201095413200" rel="noopener" target="_blank">WhatsApp on +20 109 541 3200</a>. Our team has worked in hospitality and tourism in Sharm El Sheikh since 2008.</p>
+<a class="article-back" href="/">← Back to Kemet</a>
+</article><aside class="article-sources"><h2>At a glance</h2><p style="margin:0 0 14px;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Based in</strong>Sharm El Sheikh, Egypt</p><p style="margin:0 0 14px;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Services</strong>Hotels, airport transfers, excursions</p><p style="margin:0 0 14px;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Response</strong>Confirmed the same working day</p><p style="margin:0 0 14px;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Quote</strong>Within two working days</p><p style="margin:0 0 14px;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Vouchers</strong>After written supplier confirmation</p><p style="margin:0;font-size:.78rem;line-height:1.7;color:var(--sand-muted)"><strong style="display:block;color:var(--sand);font-weight:600">Currencies</strong>EUR and USD, by market</p></aside></div>
+</main>
+<footer class="site-footer section-shell">
+<div class="footer-top"><a aria-label="Kemet home" class="brand" href="/"><span aria-hidden="true" class="brand-icon"><img alt="Kemet Stories from the Black Land" src="/brand-mark.svg"/></span><span class="brand-lockup"><strong>KEMET</strong><small>STORIES FROM THE BLACK LAND</small></span></a><p>Made for the curious.<br/>Inspired by the Black Land.</p><div class="footer-links" style="flex-wrap:wrap"><a href="/about/">The approach</a><a href="https://www.youtube.com/@Kemet-ssh" rel="noopener" target="_blank">YouTube <span aria-hidden="true">↗</span></a><a href="https://www.instagram.com/kemetssh/" rel="noopener" target="_blank">Instagram <span aria-hidden="true">↗</span></a><a href="mailto:kemet@kemetstories.com">Contact</a><a href="https://www.evintra.com/profile/kemet-stories-22358" target="_blank" rel="noopener">Find us on EVINTRA</a><a href="https://app.kemetstories.com/" style="grid-column:1/-1;flex-basis:100%;text-align:center">Kemet Stories - our destination management company in Sharm El Sheikh</a></div></div>
+<div class="footer-bottom"><span>© 2026 Kemet. Short quotes welcome with a link back; please do not republish whole articles.</span><span>History · Myth · Culture</span><a href="#top">Back to top ↑</a></div>
+</footer>
+<script src="/script.js"></script>
+</body>
+</html>
+'''
+
+
+AGENCY_NAV = '<a data-dmc="agency" href="/for-travel-agencies/">For travel agencies</a>'
+AGENCY_FOOT = '<a data-dmc="agencyf" href="/for-travel-agencies/">For travel agencies</a>'
+
+
+def ensure_agency_page(root):
+    """v10.337: the page for travel agencies (/for-travel-agencies/) belongs to the bot: rebuilt in every site build, listed in the sitemap."""
+    root = Path(root)
+    p = root / "for-travel-agencies" / "index.html"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if not p.exists() or p.read_text(encoding="utf-8") != AGENCY_PAGE:
+        p.write_text(AGENCY_PAGE, encoding="utf-8")
+    for nm in ("sitemap.xml", "sitemap-articles.xml"):
+        sm = root / nm
+        if sm.exists():
+            t = sm.read_text(encoding="utf-8")
+            if "/for-travel-agencies/" not in t:
+                today = datetime.date.today().isoformat()
+                t = t.replace("</urlset>", f"  <url><loc>{SITE_BASE}/for-travel-agencies/</loc>\n    <lastmod>{today}</lastmod></url>\n</urlset>", 1)
+                sm.write_text(t, encoding="utf-8")
+    return True
+
+
+def add_agency_links(t):
+    """v10.337: a 'For travel agencies' link in the header menu and in the footer of every page. Safe to run again."""
+    if 'data-dmc="agency"' not in t and 'class="main-nav"' in t and '<a class="nav-cta"' in t:
+        t = t.replace('<a class="nav-cta"', AGENCY_NAV + '<a class="nav-cta"', 1)
+    if 'data-dmc="agencyf"' not in t and DMC_LINK in t:
+        t = t.replace(DMC_LINK, AGENCY_FOOT + DMC_LINK, 1)
     return t
 
 
@@ -17878,7 +18006,7 @@ def pack_site(root, d, caption):
             print("ask box:", clean(e)[:120])
     if cf_cfg():
         caption = re.sub(r"Unzip and upload the CONTENTS to Cloudflare Pages( as Production)?\.", "Tap 🚀 Publish below to put it live.", caption)
-    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page):
+    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page, ensure_agency_page):
         try:
             _fn(root)        # v10.289: the /book/ redirect and the 19-films page are part of every site build
         except Exception as e:
@@ -17955,6 +18083,29 @@ def cmd_footerlink(st):
          + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
          + "\nIt is a normal link (no nofollow), text: Kemet Stories - our destination management company in Sharm El Sheikh, going to " + DMC_URL
          + "\nTap Publish below to make it live; I will tell you when it is.")
+    offer_publish(st)
+
+
+def cmd_agencypage(st):
+    """v10.337: build the travel-agencies page and link it from the header menu and footer of every page, then offer to publish."""
+    sz = mem().get("site_zip")
+    if not sz:
+        return send("First send me your current site as a .zip file, then send /agencypage again.")
+    send("🏢 Building the page for travel agencies and linking it from every page...")
+    with tempfile.TemporaryDirectory() as d:
+        root = site_zip_from(sz["file_id"], d)
+        pages = list(root.rglob("*.html"))
+        r = pack_site(root, d, "🏢 Site updated: page for travel agencies (/for-travel-agencies/) and its links. Tap Publish below to put it live.")
+        txt = [p.read_text(encoding="utf-8", errors="ignore") for p in pages]
+        nav = sum(1 for x in txt if 'data-dmc="agency"' in x)
+        foot = sum(1 for x in txt if 'data-dmc="agencyf"' in x)
+        page_ok = (root / "for-travel-agencies" / "index.html").exists()
+        in_sm = "/for-travel-agencies/" in (root / "sitemap.xml").read_text(encoding="utf-8", errors="ignore") if (root / "sitemap.xml").exists() else False
+        npages = len(pages)
+    if not r.get("ok"):
+        return send("Telegram refused the file: " + str(r.get("description", ""))[:120])
+    send(f"✅ Page {'built' if page_ok else 'MISSING'} at {SITE_BASE}/for-travel-agencies/, in the sitemap: {'yes' if in_sm else 'NO'}. Header menu link on {nav} of {npages} pages, footer link on {foot}. "
+         "It has Request rates and WhatsApp buttons and links to app.kemetstories.com. Tap Publish below to make it live.")
     offer_publish(st)
 
 
@@ -20159,6 +20310,7 @@ def main():
             {"command": "bookdesc", "description": "Add the counted book link to the book Shorts' descriptions"},
             {"command": "gscfix", "description": "Better Google titles and descriptions for articles that get views but no clicks"},
             {"command": "manus", "description": "Research and package a video for Manus (Short or long)"},
+            {"command": "agencypage", "description": "Build the travel-agencies page and link it from every page"},
             {"command": "footerlink", "description": "Add the Kemet Stories (destination management) link to every page footer"},
             {"command": "gscauto", "description": "Do the Google title fixes by itself every week (on or off)"},
             {"command": "gscundo", "description": "Put back the last automatic Google title changes"},
