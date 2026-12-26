@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.337"
+BOT_VERSION = "v10.339"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -12602,6 +12602,8 @@ def on_message(msg, st):
         cmd_hubs(st)
     elif text.startswith("/footerlink"):
         cmd_footerlink(st)
+    elif text.startswith("/titlefix"):
+        cmd_titlefix(st)
     elif text.startswith("/agencypage"):
         cmd_agencypage(st)
     elif text.startswith("/articles"):
@@ -18006,7 +18008,7 @@ def pack_site(root, d, caption):
             print("ask box:", clean(e)[:120])
     if cf_cfg():
         caption = re.sub(r"Unzip and upload the CONTENTS to Cloudflare Pages( as Production)?\.", "Tap 🚀 Publish below to put it live.", caption)
-    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page, ensure_agency_page):
+    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page, ensure_agency_page, apply_weighing_hub):
         try:
             _fn(root)        # v10.289: the /book/ redirect and the 19-films page are part of every site build
         except Exception as e:
@@ -18083,6 +18085,111 @@ def cmd_footerlink(st):
          + (f"\nPages with no footer at all (left alone): {len(nofoot)}, for example {', '.join(nofoot[:4])}." if nofoot else "")
          + "\nIt is a normal link (no nofollow), text: Kemet Stories - our destination management company in Sharm El Sheikh, going to " + DMC_URL
          + "\nTap Publish below to make it live; I will tell you when it is.")
+    offer_publish(st)
+
+
+TITLEFIX = {
+    "the-final-scales-decoding-anubis-and-the-weighing-of-the-heart": "Anubis Scales: The Weighing of the Heart Explained",
+    "did-ancient-egypt-invent-the-365-day-civil-calendar": "Ancient Egyptian Calendar: The 365-Day Year, Examined",
+    "did-ancient-egyptians-use-sound-to-cut-hard-granite-stone": "Cutting Granite With Sound in Ancient Egypt: The Evidence",
+    "did-ancient-egypt-possess-a-blue-water-navy": "Ancient Egyptian Navy: What the Evidence Shows",
+    "decoding-the-giza-mystery-who-really-damaged-the-sphinx": "Sphinx Nose Damage: Not Napoleon, 1737 Sketches Show",
+    "did-ancient-egyptians-have-industrial-steel-the-real-evidence": "Ancient Egyptian Iron and Steel: The Real Evidence",
+    "how-pharaohs-taxed-the-grain-of-ancient-egypt": "Ancient Egyptian Taxes: The Grain and Cattle Count",
+    "beyond-the-monuments-the-private-lives-of-ancient-artisans": "Ancient Egyptian Artisans: How Egypt's Builders Lived",
+    "decoding-the-ancient-egyptian-system-of-mathematics": "Ancient Egyptian Mathematics: How the System Worked",
+    "the-forgotten-hue-of-karnak-a-polychrome-reality": "Karnak Colour: How Ancient Egyptian Temples Were Painted",
+    "decoding-kemet-the-fertile-truth-of-ancient-egypt": "Kemet Meaning: The Black Land of Ancient Egypt",
+    "the-silent-stone-why-pharaohs-left-their-tombs-unfinished": "Unfinished Pharaoh Tombs: Why Egypt Left Them Incomplete",
+    "the-nile-river-a-life-giving-deity-or-just-natural-resource": "The Nile in Ancient Egypt: Sacred River and Resource",
+    "beyond-the-bath-the-real-history-of-cleopatras-beauty": "Cleopatra's Beauty: Milk Baths and the Historical Evidence",
+    "beyond-the-hex-the-truth-about-ancient-egyptian-tomb-curses": "Ancient Egyptian Tomb Curses: Hex or Protective Formula",
+    "the-scribes-measure-evidence-of-advanced-geometry-in-kemet": "Ancient Egyptian Geometry: Rhind and Moscow Papyri",
+    "reconstructing-tutankhamun-science-or-artistic-interpretation": "Tutankhamun's Face Reconstruction: Science or Art?",
+    "the-weighing-of-the-heart-fact-and-symbol-in-ancient-egypt": "Weighing of the Heart: Papyrus of Ani and the Evidence",
+    "the-diary-of-merer-and-the-lost-waterways-of-ancient-giza": "Diary of Merer: Giza Waterways and the Great Pyramid",
+}
+
+
+def apply_titlefix(root):
+    """v10.338: the <title> tag and the social titles of pages Google shows but nobody clicks (Search Console, Dec 2026). The visible headline is never touched."""
+    root = Path(root)
+    done = []
+    for slug, new in TITLEFIX.items():
+        p = root / "articles" / slug / "index.html"
+        if not p.exists():
+            continue
+        t = p.read_text(encoding="utf-8")
+        m = re.search(r"<title>(.*?)</title>", t, re.S)
+        if not m:
+            continue
+        old = html.unescape(m.group(1)).strip()
+        if old == new:
+            continue
+        esc = html.escape(new)
+        t = t[:m.start()] + "<title>" + esc + "</title>" + t[m.end():]
+        t = re.sub(r'(<meta content=")[^"]*(" property="og:title"/?>)', lambda x: x.group(1) + esc + x.group(2), t, count=1)
+        t = re.sub(r'(<meta content=")[^"]*(" name="twitter:title"/?>)', lambda x: x.group(1) + esc + x.group(2), t, count=1)
+        p.write_text(t, encoding="utf-8")
+        done.append((slug, old, new))
+    return done
+
+
+HUB_SLUG = "the-final-scales-decoding-anubis-and-the-weighing-of-the-heart"
+HUB_RE = re.compile(r"anubis|weigh|negative-confession|scales-of-eternity|ammit|ammut|maat|feather|book-of-the-dead")
+
+
+def apply_weighing_hub(root):
+    """v10.339: the articles about Anubis and the weighing of the heart link to each other, with the best-ranked one first. Any new article whose address
+    matches (Ammit, the feather of Maat ...) joins by itself. Rebuilt on every site build, so it is safe to run again."""
+    root = Path(root)
+    mem_ = {}
+    for p in root.glob("articles/*/index.html"):
+        if HUB_RE.search(p.parent.name):
+            mem_[p.parent.name] = p
+    if HUB_SLUG not in mem_ or len(mem_) < 3:
+        return 0
+    def _title(p):
+        t = p.read_text(encoding="utf-8")
+        m = re.search(r"<title>(.*?)</title>", t, re.S)
+        return html.unescape(m.group(1)).rsplit(" | ", 1)[0].strip() if m else p.parent.name
+    titles = {k: _title(p) for k, p in mem_.items()}
+    n = 0
+    for k, p in mem_.items():
+        t = p.read_text(encoding="utf-8")
+        t0 = re.sub(r'<aside class="hub-links" data-hub="weighing".*?</aside>\n?', "", t, flags=re.S)
+        order = [HUB_SLUG] + sorted(x for x in mem_ if x not in (HUB_SLUG, k))
+        order = [x for x in order if x != k]
+        lis = "".join(f'<li><a href="/articles/{x}/">{html.escape(titles[x])}</a></li>' for x in order)
+        box = ('<aside class="hub-links" data-hub="weighing" style="margin:34px 0;padding:22px;border:1px solid var(--line-gold);background:var(--ink-panel)">'
+               '<p class="pdf-kicker" style="margin:0 0 10px">The weighing of the heart: read next</p><ul style="margin:0;padding-left:18px;line-height:1.8">' + lis + '</ul></aside>\n')
+        mark = '<div class="article-related">'
+        if mark not in t0:
+            continue
+        t1 = t0.replace(mark, box + mark, 1)
+        if t1 != t:
+            p.write_text(t1, encoding="utf-8")
+            n += 1
+    return n
+
+
+def cmd_titlefix(st):
+    """v10.338: new search titles for the pages with impressions but no clicks, then offer to publish."""
+    sz = mem().get("site_zip")
+    if not sz:
+        return send("First send me your current site as a .zip file, then send /titlefix again.")
+    send("✏️ Rewriting the search titles of the pages Google shows but nobody clicks...")
+    with tempfile.TemporaryDirectory() as d:
+        root = site_zip_from(sz["file_id"], d)
+        done = apply_titlefix(root)
+        r = pack_site(root, d, f"✏️ Site updated: new search titles on {len(done)} articles and the Anubis / weighing-of-the-heart articles linked to each other. Tap Publish below to put it live.")
+        hubn = len([p for p in (root / "articles").glob("*/index.html") if 'data-hub="weighing"' in p.read_text(encoding="utf-8", errors="ignore")])
+    if not r.get("ok"):
+        return send("Telegram refused the file: " + str(r.get("description", ""))[:120])
+    mem()["titlefix"] = {"ts": time.time(), "date": datetime.date.today().isoformat(), "slugs": [x[0] for x in done]}
+    lines = [f"• {o[:55]}\n  → {n}" for _, o, n in done]
+    send(f"✅ New titles on {len(done)} articles (headlines on the pages are unchanged). {hubn} articles on Anubis and the weighing of the heart now link to each other, the best-ranked one first:\n" + "\n".join(lines)[:3000]
+         + "\n\nTap Publish below. In about 4 weeks send me a new Search Console export (Pages tab) and I will compare the clicks.")
     offer_publish(st)
 
 
@@ -20310,6 +20417,7 @@ def main():
             {"command": "bookdesc", "description": "Add the counted book link to the book Shorts' descriptions"},
             {"command": "gscfix", "description": "Better Google titles and descriptions for articles that get views but no clicks"},
             {"command": "manus", "description": "Research and package a video for Manus (Short or long)"},
+            {"command": "titlefix", "description": "New search titles for pages Google shows but nobody clicks"},
             {"command": "agencypage", "description": "Build the travel-agencies page and link it from every page"},
             {"command": "footerlink", "description": "Add the Kemet Stories (destination management) link to every page footer"},
             {"command": "gscauto", "description": "Do the Google title fixes by itself every week (on or off)"},
