@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.342"
+BOT_VERSION = "v10.344"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -626,9 +626,9 @@ def cmd_made(st, raw=""):
 
 
 # Rules the bot wrote for itself that the age-corrected numbers did not support (v10.174): never feed them back into prompts.
-_BAD_LESSON = re.compile(r"(indifferent to the volume|1\.5x higher|x or y|binary|45\+? ?char|exceed 45|first 20%|opening 20%|before 4 ?pm|no-repeat|never repeat|8\+ ?minute|longer runtimes?|prioritize .{0,25}runtimes?)", re.I)
+_BAD_LESSON = re.compile(r"(indifferent to the volume|1\.5x higher|x or y|binary|45\+? ?char|exceed 45|first 20%|opening 20%|before 4 ?pm|no-repeat|never repeat|8\+ ?minute|longer runtimes?|prioritize .{0,25}runtimes?|under 30 seconds|30[- ]seconds?|\bloop(s|ed|ing)?\b|book promotional|promotional (book )?(links?|copy|text)|remove all (external )?links|external links|\d+-minute|re-?upload)", re.I)
 
-_OVERCLAIM = re.compile(r"(abandon|stop (making|using|posting)|never (make|use|post)|outperform\w* all|by over \d+%|only (works|format))", re.I)
+_OVERCLAIM = re.compile(r"(abandon|stop (making|using|posting|placing)|never (make|use|post)|outperform\w* all|by over \d+%|only (works|format))", re.I)
 
 CHANNEL_PRIORS = ("Measured on this channel after correcting for video age (small sample, so hints): "
                   "topics about named kings and queens (Tutankhamun, Ramesses, Nefertiti), animals, and the slave-or-labour myths about the pyramids did best; "
@@ -6668,8 +6668,13 @@ def nb_report(st, force=False):
     c_ = mem().get("money") or {}
     if c_.get("hours") is not None:
         h28 = c_.get("h28") or 0
-        eta = ("about %d days to 4,000 hours at this pace" % ((4000 - c_["hours"]) / (h28 / 28))) if h28 > 0 and c_["hours"] < 4000 else ("4,000 hours reached" if c_["hours"] >= 4000 else "watch hours are not growing yet")
-        lines.append("💰 Money goal: %d/1,000 subscribers, %.0f/4,000 watch hours (%s). %d days until YouTube raises the bar (1 Feb 2027)." % (c_.get("subs", 0), c_["hours"], eta, max(0, int((YPP_DEADLINE - time.time()) / 86400))))
+        hbar, sbar = ypp_bars()
+        eta = ("about %d days to %s hours at this pace" % ((hbar - c_["hours"]) / (h28 / 28), f"{hbar:,}")) if h28 > 0 and c_["hours"] < hbar else (f"{hbar:,} hours reached" if c_["hours"] >= hbar else "watch hours are not growing yet")
+        subs_ = c_.get("subs", 0)
+        nxt = ("next milestone: 500 subscribers (early tier, %d to go)" % (500 - subs_)) if subs_ < 500 else ("%d to 1,000" % (1000 - subs_))
+        left = max(0, int((YPP_DEADLINE - time.time()) / 86400))
+        tail = (" %d days until the bar rises (1 Feb 2027: 8,000 hours or 20M Shorts views)." % left) if left > 0 else " Bar now: 8,000 hours or 20M Shorts views in 90 days."
+        lines.append("💰 Money goal: %d/1,000 subscribers (%s), %.0f/%s watch hours (%s). Shorts views do not count as watch hours.%s" % (subs_, nxt, c_["hours"], f"{hbar:,}", eta, tail))
     pl = mem().get("plat") or []
     if not pl or time.time() - max(e["ts"] for e in pl) > 10 * 86400:
         lines.append("Send /log with this week's TikTok, X or Facebook numbers so I can learn what works on each platform.")
@@ -6900,6 +6905,14 @@ def cmd_instagram(st):
 YPP_DEADLINE = time.mktime((2027, 2, 1, 0, 0, 0, 0, 0, 0))
 
 
+def ypp_bars():
+    """v10.344: the watch-hour and Shorts-view bar for NEW applicants. 4,000 hours or 10 million Shorts views until 1 Feb 2027, then 8,000 hours or 20 million
+    (YouTube announcement, Aug 2026; subscribers stay 1,000). The early tier needs only 500 subscribers and 3 public uploads in 90 days."""
+    if time.time() >= YPP_DEADLINE:
+        return 8000, 20_000_000
+    return 4000, 10_000_000
+
+
 def money_refresh(tok, force=False):
     """Numbers that decide when the channel can earn: subscribers, public long-video watch hours (12 months), Shorts views (90 days), pace. Cached 12 h."""
     m = mem()
@@ -6939,22 +6952,23 @@ def money_goal_text():
     c = mem().get("money") or {}
     days_left = int((YPP_DEADLINE - time.time()) / 86400)
     out = ["THE OWNER'S MAIN GOAL: start earning money from the channel as fast as possible (YouTube Partner Program first, then TikTok and Facebook payouts). "
-           "Every idea should help reach 1,000 subscribers and 4,000 public watch hours (or 10 million Shorts views in 90 days). Never trade accuracy for views."]
+           "Every idea should help reach 1,000 subscribers (the early tier starts at 500) and then the watch-hour or Shorts-view bar. Never trade accuracy for views."]
     if c.get("subs") is not None and c.get("hours") is not None:
         subs, hrs = c["subs"], c["hours"]
-        r_sub, r_perf = subs / 1000, max(hrs / 4000, (c.get("shorts") or 0) / 10_000_000)
+        hbar, sbar = ypp_bars()
+        r_sub, r_perf = subs / 1000, max(hrs / hbar, (c.get("shorts") or 0) / sbar)
         out.append("Now: %d subscribers, %.0f long-video watch hours (12 months), %s Shorts views (90 days)." % (subs, hrs, f"{int(c.get('shorts') or 0):,}"))
         if r_perf < r_sub:
-            out.append("The slowest part is WATCH TIME: favour ideas that can become 8+ minute videos or multi-part series on the topics that win here, and Shorts that point to a long video.")
+            out.append("The slowest part is WATCH TIME, but this channel's own data says Shorts (60 seconds or less) get about 4x the views of longer videos: keep recommending Shorts. Do NOT recommend longer videos, series or re-uploads.")
         else:
-            out.append("The slowest part is SUBSCRIBERS: favour ideas with a strong hook and a clear reason to subscribe (named kings and queens, a story with a Part 2).")
+            out.append("The slowest part is SUBSCRIBERS (the early tier starts at 500): favour Shorts with a strong hook and a clear reason to subscribe (a named king or queen in the title, a story with a Part 2). Shorts views do not count as watch hours.")
         h28 = c.get("h28") or 0
-        if hrs < 4000 and days_left > 0:
-            need_d = (4000 - hrs) / (h28 / 28) if h28 > 0 else None
+        if hrs < hbar and days_left > 0:
+            need_d = (hbar - hrs) / (h28 / 28) if h28 > 0 else None
             if need_d is not None and need_d <= days_left:
                 out.append("At the current pace the watch-hour bar is reached in about %d days, before the 1 Feb 2027 rule change: keep the rhythm." % need_d)
             else:
-                out.append("At the current pace the watch-hour bar is NOT reached before 1 Feb 2027 (%d days left; the bar then rises to 8,000 hours for new applicants): the pace must roughly double, so prioritise long videos." % days_left)
+                out.append("At the current pace the watch-hour bar is NOT reached before 1 Feb 2027 (%d days left; the bar then rises to 8,000 hours for new applicants): this is a long-term target: keep the Shorts rhythm that grows subscribers and do not recommend a format change." % days_left)
     return "\n".join(out)
 
 
