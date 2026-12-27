@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.341"
+BOT_VERSION = "v10.342"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17833,6 +17833,15 @@ def tune_home_head(t):
     newd = "Short films and sourced articles that test claims about ancient Egypt, from the pyramids to the pharaoh\u2019s curse, against the archaeology."
     t = re.sub(r'(<meta content=")Kemet makes Ancient Egypt feel close again[^"]*(" name="description"/?>)', lambda m: m.group(1) + newd + m.group(2), t, count=1)
     t = re.sub(r'(<div class="hero-foot[^"]*"><span>)History \u00b7 Myth \u00b7 Culture(</span>)', lambda m: m.group(1) + "Sources on every article" + m.group(2), t, count=1)
+    # v10.342: the follow panel no longer repeats the guide offer (the box right under it has it) and it states the true size of the free guide
+    t = t.replace("Get the free 36-page guide to ten popular claims about ancient Egypt, checked against the evidence. Then explore new films and field notes from the banks of the Nile.",
+                  "New films and field notes from the banks of the Nile. The free 12-page sample of the book is just below.", 1)
+    def _follow(m):
+        h = m.group(0)
+        h = re.sub(r'<a class="button button-primary" href="/guide/">Get the free Myth vs Evidence guide <span aria-hidden="true">\u2192</span></a>', "", h, count=1)
+        return h.replace('<a class="button button-quiet" href="https://www.youtube.com/@Kemet-ssh" rel="noopener" target="_blank"><span aria-hidden="true">\u25b6</span> Subscribe on YouTube',
+                         '<a class="button button-primary" href="https://www.youtube.com/@Kemet-ssh" rel="noopener" target="_blank"><span aria-hidden="true">\u25b6</span> Subscribe on YouTube', 1)
+    t = re.sub(r'<div class="follow-actions">.*?</div>', _follow, t, count=1, flags=re.S)
     for slug, d in HOME_CARDS.items():
         t = re.sub(r'(<a class="more-read" href="/articles/' + re.escape(slug) + r'/"><strong>.*?</strong><span>).*?(</span>)', lambda m: m.group(1) + d + m.group(2), t, count=1, flags=re.S)
     return t
@@ -18018,6 +18027,11 @@ def pack_site(root, d, caption):
             old = "padding: 15px 20px 22px; background: rgba(17,18,15,.98);"
             if old in ct:
                 cssf.write_text(ct.replace(old, "padding: 15px 20px 22px; background: rgb(17,18,15);", 1), encoding="utf-8")
+        # v10.342: on phones the hero text keeps clear of the vertical side label
+        if cssf.exists():
+            ct = cssf.read_text(encoding="utf-8")
+            if "/* kemet-v10342 */" not in ct:
+                cssf.write_text(ct + "\n/* kemet-v10342 */\n@media (max-width: 640px){ .hero-side-note{display:none !important} .hero-intro{padding-right:6px} }\n", encoding="utf-8")
     except Exception as e:
         print("menu css:", clean(e)[:120])
     try:
