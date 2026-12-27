@@ -137,7 +137,7 @@ TGFILE = f"{TG_BASE}/file/bot{TG_TOKEN}"
 GBASE = os.getenv("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 GOOGLE_TOKEN = os.getenv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token")
 GH_API = os.getenv("GH_API", "https://api.github.com")
-BOT_VERSION = "v10.339"
+BOT_VERSION = "v10.341"
 YT = os.getenv("YT_BASE", "https://www.googleapis.com")
 RUN_SECONDS = int(os.getenv("RUN_SECONDS", "240"))
 WORKER = os.getenv("WORKER_URL", "").rstrip("/")      # optional instant-relay (Cloudflare Worker)
@@ -17782,12 +17782,79 @@ def add_evintra(t):
     return t
 
 
+def tune_home_hero(t):
+    """v10.340: the first screen says what the site is (films and articles that test claims against the evidence) and gives each button a role:
+    Watch the films = main (gold), Explore the archive and Travel with us = outlined. Home page only; the headline stays. Safe to run again."""
+    if 'class="hero-actions' not in t or 'id="hero-title"' not in t:
+        return t
+    t = t.replace('<span>KEMET / ANCIENT EGYPT</span>', '<span>ANCIENT EGYPT, CHECKED AGAINST THE EVIDENCE</span>', 1)
+    t = re.sub(r'(<p class="hero-intro[^"]*">)Cinematic stories from the Black Land[^<]*(</p>)',
+               lambda m: m.group(1) + "Short films and sourced articles that test famous claims about ancient Egypt, from the pyramids to the pharaoh\u2019s curse, against what archaeology actually shows." + m.group(2), t, count=1)
+    def _roles(m):
+        h = m.group(0)
+        h = h.replace('<a class="button button-primary" href="#archive">', '<a class="button button-quiet" href="#archive">', 1)
+        h = h.replace('<a class="button button-quiet" href="https://www.youtube.com/@Kemet-ssh"', '<a class="button button-primary" href="https://www.youtube.com/@Kemet-ssh"', 1)
+        h = h.replace('<a class="button button-primary" data-dmc="hero"', '<a class="button button-quiet" data-dmc="hero"', 1)
+        if 'class="play-button" style=' not in h:
+            h = h.replace('class="play-button"', 'class="play-button" style="color:#11120f;border-color:#11120f"', 1)
+        return h
+    t = re.sub(r'<div class="hero-actions[^"]*">.*?</div>', _roles, t, count=1, flags=re.S)
+    return t
+
+
+HOME_CARDS = {
+    "the-shining-facade-of-the-great-pyramid-of-giza": "The Great Pyramid was once smooth, bright limestone. What survives of the casing, and what it tells us about the builders\u2019 skill.",
+    "engineering-giza-how-they-actually-moved-multi-ton-blocks": "Clay causeways, wooden sledges and wet sand: the evidence for how Giza\u2019s blocks moved, and why the sound-cutting story fails.",
+    "decoding-the-stone-how-were-the-pyramids-really-built": "External ramps or Houdin\u2019s internal spiral? The leading models of the Great Pyramid\u2019s construction, side by side.",
+    "the-pharaohs-curse-myth-science-and-the-valley-of-the-kings": "Where the curse story began after Tutankhamun\u2019s tomb was opened, and what the science says about it.",
+    "the-logbooks-of-merer-deciphering-gizas-workforce": "The oldest known papyri describe crews hauling limestone for the Great Pyramid. What the Diary of Merer reveals about the workforce.",
+    "uncovering-the-truth-about-the-dendera-light-relief": "A famous carving, a popular \u201cancient electricity\u201d claim, and what the temple\u2019s own texts say.",
+    "did-king-sneferu-control-the-sinai-for-wealth-or-power": "Sneferu\u2019s expeditions to the Sinai: how turquoise and copper mining tied royal power to the wealth of the state.",
+    "the-great-sphinx-did-ancient-rainfall-shape-history": "Does rain erosion make the Sphinx older than the Old Kingdom? The geological debate, laid out with its sources.",
+    "the-great-sphinx-ancient-icon-or-geological-mystery": "From Fourth Dynasty builders to the rainfall theory: the competing explanations for the age of the Great Sphinx.",
+    "the-secret-language-of-color-in-ancient-egypt": "Minerals, chemistry and symbolism behind the colours in Egyptian tombs and temples.",
+    "the-material-truth-behind-black-and-white-in-ancient-egypt": "Black and white pigments, where they came from, and how their materials gave them sacred meaning.",
+    "the-meaning-of-green-life-and-rebirth-in-ancient-egypt": "From malachite pigment to the afterlife of Osiris: why green meant life and rebirth.",
+    "the-high-heat-furnace-secret-of-ancient-egyptian-blue": "Egyptian Blue was engineered, not mined. The furnace technology behind it in the Middle Kingdom.",
+    "the-hidden-meaning-of-yellow-in-egyptian-art": "Yellow as imitation gold and as a sign of divinity in Egyptian art.",
+    "tjetu-unearthing-the-lives-of-gizas-lost-officials": "Two officials named Tjetu at the Giza necropolis, and how Old Kingdom records are used to tell them apart.",
+    "the-colors-of-kemet-decoding-egyptian-social-art": "Skin tones in Egyptian art were a code for social role, not a portrait of real complexion.",
+    "the-silent-monuments-of-the-25th-dynasty-nubian-pharaohs": "The Kushite kings who reunified Egypt, and why later rulers worked to erase their record.",
+    "the-lost-archive-of-heqanakht-a-managers-life-in-ancient-egypt": "A Middle Kingdom farm manager\u2019s letters from Deir el-Bahri: crops, rents and household pay.",
+}
+
+
+def tune_home_head(t):
+    """v10.341: home page only: a title and description that say what the site is, plainer menu labels, a sources line in the hero,
+    and a fresh one-line description on each home card. Safe to run again."""
+    if 'id="hero-title"' not in t:
+        return t
+    t = t.replace("<title>Kemet \u2014 The past is still speaking</title>", "<title>Ancient Egypt Fact-Checked: Films and Articles | Kemet</title>", 1)
+    newd = "Short films and sourced articles that test claims about ancient Egypt, from the pyramids to the pharaoh\u2019s curse, against the archaeology."
+    t = re.sub(r'(<meta content=")Kemet makes Ancient Egypt feel close again[^"]*(" name="description"/?>)', lambda m: m.group(1) + newd + m.group(2), t, count=1)
+    t = re.sub(r'(<div class="hero-foot[^"]*"><span>)History \u00b7 Myth \u00b7 Culture(</span>)', lambda m: m.group(1) + "Sources on every article" + m.group(2), t, count=1)
+    for slug, d in HOME_CARDS.items():
+        t = re.sub(r'(<a class="more-read" href="/articles/' + re.escape(slug) + r'/"><strong>.*?</strong><span>).*?(</span>)', lambda m: m.group(1) + d + m.group(2), t, count=1, flags=re.S)
+    return t
+
+
+def tune_menu_labels(t):
+    """v10.341: plainer menu labels on every page."""
+    for a, b in ((">The origin</a>", ">Why Kemet</a>"), (">The archive</a>", ">Articles</a>"), (">The series</a>", ">Playlists</a>"),
+                 (">The films</a>", ">Films</a>"), (">The approach</a>", ">How we check</a>")):
+        if 'class="main-nav"' in t:
+            t = t.replace(a, b)
+    return t
+
+
 def add_dmc_extras(t):
     """v10.329: the travel link in the header menu of every page, a button in the home hero, a band on the home page, a line on the About page
     and a short box on articles about places or sites a visitor could see. Every step skips a page that already has it, so it is safe to run again."""
     t = add_dmc_footer(t)
     t = add_evintra(t)
     t = add_agency_links(t)
+    t = tune_menu_labels(t)
+    t = tune_home_head(t)
     # 1. header menu (all pages with the main navigation)
     if 'data-dmc="nav"' not in t and 'class="main-nav"' in t and '<a class="nav-cta"' in t:
         t = t.replace('<a class="nav-cta"', '<a data-dmc="nav" href="' + DMC_URL + '">Travel with us</a><a class="nav-cta"', 1)
@@ -17795,6 +17862,7 @@ def add_dmc_extras(t):
     if 'class="hero-actions' in t and 'data-dmc="hero"' not in t:
         t = re.sub(r'(<div class="hero-actions[^"]*">.*?)(</div>)', lambda m: m.group(1) + '<a class="button button-primary" data-dmc="hero" href="' + DMC_URL
                    + '">Travel with us <span aria-hidden="true">\u2192</span></a>' + m.group(2), t, count=1, flags=re.S)
+    t = tune_home_hero(t)
     if 'class="follow section-shell"' in t and 'data-dmc="band"' not in t:
         t = t.replace('<section aria-labelledby="follow-title" class="follow section-shell">', DMC_BAND + '<section aria-labelledby="follow-title" class="follow section-shell">', 1)
     # 4. About page
@@ -18008,7 +18076,7 @@ def pack_site(root, d, caption):
             print("ask box:", clean(e)[:120])
     if cf_cfg():
         caption = re.sub(r"Unzip and upload the CONTENTS to Cloudflare Pages( as Production)?\.", "Tap 🚀 Publish below to put it live.", caption)
-    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page, ensure_agency_page, apply_weighing_hub):
+    for _fn in (ensure_privacy_page, ensure_book_page, ensure_hub_page, ensure_agency_page, apply_titlefix, apply_weighing_hub):
         try:
             _fn(root)        # v10.289: the /book/ redirect and the 19-films page are part of every site build
         except Exception as e:
@@ -18108,6 +18176,7 @@ TITLEFIX = {
     "reconstructing-tutankhamun-science-or-artistic-interpretation": "Tutankhamun's Face Reconstruction: Science or Art?",
     "the-weighing-of-the-heart-fact-and-symbol-in-ancient-egypt": "Weighing of the Heart: Papyrus of Ani and the Evidence",
     "the-diary-of-merer-and-the-lost-waterways-of-ancient-giza": "Diary of Merer: Giza Waterways and the Great Pyramid",
+    "did-king-sneferu-control-the-sinai-for-wealth-or-power": "Sneferu in Sinai: Turquoise, Power and the Maghara Relief",
 }
 
 
